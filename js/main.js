@@ -29,6 +29,7 @@ $("#spellSubmitBtn").addEventListener("click",submitSpelling);
 $("#spellSkipBtn").addEventListener("click",skipSpelling);
 $("#spellInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitSpelling()});
 $("#retryBtn").addEventListener("click",startGame);
+$("#resultHomeBtn").addEventListener("click",goHome);   /* 결과 화면 '처음으로' → 이 단원의 인트로(표지) 화면 */
 $("#answerList").addEventListener("click",event=>{
   const button=event.target.closest(".answer-audio-button");
   if(!button)return;
