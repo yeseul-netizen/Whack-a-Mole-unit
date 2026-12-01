@@ -2,9 +2,10 @@
 
 const DIFFICULTIES = {
   /* exposure = 올라와 있는 시간, maxUp = 동시에 올라와 있는 최대 마릿수(칸은 6개) */
-  easy:{label:"쉬움",exposure:7000,maxUp:6},
-  normal:{label:"보통",exposure:5000,maxUp:5},
-  hard:{label:"어려움",exposure:3000,maxUp:4}
+  /* exposure: 올라와 있는 시간 · spawnMin~spawnMax: 다음 두더지까지 간격 · correctGap: 정답이 이만큼 안 보이면 다음은 정답 (모두 밀리초) */
+  easy:{label:"쉬움",exposure:3600,spawnMin:1000,spawnMax:1600,correctGap:3000,maxUp:3},
+  normal:{label:"보통",exposure:2200,spawnMin:650,spawnMax:1100,correctGap:2000,maxUp:4},
+  hard:{label:"어려움",exposure:1200,spawnMin:300,spawnMax:650,correctGap:1300,maxUp:4}
 };
 const BASE_TIME = 100;   /* 10문제 제한 시간 100초 */
 const TOTAL_ROUNDS = 10;
@@ -307,11 +308,10 @@ function renderQuestion(){
    규칙 ① 동시에 올라와 있는 두더지는 최대 4마리
         ② 지금 올라와 있거나 내려가는 중인 두더지가 든 단어는 다시 고르지 않는다(같은 단어가 겹치지 않게)
         ③ 단어는 완전히 내려간 뒤에만 바꾼다
-        ④ 정답이 3초 넘게 안 보이면 다음 두더지는 반드시 정답을 든다
+        ④ 정답이 일정 시간(난이도별) 안 보이면 다음 두더지는 반드시 정답을 든다
    시간 예약은 전부 delay()로 — 화면을 나가거나 창을 열면 한꺼번에 취소된다 */
-const SPAWN_MIN = 400, SPAWN_MAX = 1200; /* 다음 두더지가 올라오기까지(밀리초) */
+/* 등장 간격·노출 시간·정답 간격은 난이도(DIFFICULTIES)에서 정한다 */
 const DUCK_MS = 320;                     /* 내려가는 데 걸리는 시간 (CSS와 맞춤) */
-const CORRECT_GAP = 2000;                /* 정답이 이만큼 안 보이면 다음 차례는 정답 (자리가 없으면 한 마리를 먼저 내려보낸다) */
 let correctLastShown = 0;
 const lastSlotOf = new Map();    /* 단어 → 직전에 올라왔던 칸 */
 const lastShownAt = new Map();   /* 단어 → 마지막으로 올라온 시각 */
@@ -341,7 +341,8 @@ function scheduleSpawn(ms){
   delay(()=>{
     if(!state.gameActive||state.paused)return;
     /* 한 번 실패해도 다음 예약은 반드시 건다 — 예약이 끊기면 두더지가 영영 안 올라온다 */
-    try{spawnMole()}finally{scheduleSpawn(SPAWN_MIN+Math.random()*(SPAWN_MAX-SPAWN_MIN))}
+    const d=DIFFICULTIES[state.difficulty];
+    try{spawnMole()}finally{scheduleSpawn(d.spawnMin+Math.random()*(d.spawnMax-d.spawnMin))}
   },ms);
 }
 function spawnMole(){
@@ -352,7 +353,7 @@ function spawnMole(){
   if(state.options.some((o,i)=>o.correct&&taken.has(i)))correctLastShown=performance.now();
   const pool=state.options.filter((o,i)=>!taken.has(i));
   const correct=pool.find(o=>o.correct);
-  const overdue=performance.now()-correctLastShown>CORRECT_GAP;
+  const overdue=performance.now()-correctLastShown>DIFFICULTIES[state.difficulty].correctGap;
   if(busy.length>=DIFFICULTIES[state.difficulty].maxUp||!free.length){
     /* 정답이 오래 안 보였는데 자리가 없으면, 가장 오래 올라와 있던 오답을 먼저 내려보내 자리를 만든다 */
     if(overdue&&correct){
