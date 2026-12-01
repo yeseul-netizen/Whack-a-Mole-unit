@@ -158,13 +158,20 @@ function openExitModal(target){
 function closeExitModal(){
   $("#exitModal").classList.remove("open");
   pendingExitTarget=null;
-  if(state.gameActive)resumeGame();
+  if(!state.gameActive)return;
+  /* 발음 도중 확인창이 떴다면 밀려 있던 다음 진행을 이어서 한다 */
+  const pending=state.afterExit;state.afterExit=null;
+  if(pending){pending();return}
+  /* 발음 재생 중·철자 창·도움말이 아직 남아 있으면 그쪽이 끝날 때 이어지므로 여기서 재개하지 않는다 */
+  if(state.audioPending||$("#spellModal").classList.contains("open")||isHelpOpen())return;
+  resumeGame();
 }
 function confirmExit(){
   const target=pendingExitTarget;
   if(!target)return;
   $("#exitModal").classList.remove("open");
   pendingExitTarget=null;
+  state.afterExit=null;state.audioPending=false;
   stopGameLoops();stopWordAudio();state.gameActive=false;
   closeSpellModal(false);closeHelp(false);
   if(target==="home")showScreen("intro");

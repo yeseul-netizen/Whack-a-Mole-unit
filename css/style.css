@@ -359,6 +359,8 @@ h2{font-size:48px;margin-bottom:12px}
   z-index:10050;display:none;padding:16px;overflow:auto;
 }
 .modal-backdrop.open{display:flex}
+/* 종료 확인창은 철자 입력·도움말 등 다른 팝업보다 항상 위에 */
+#exitModal.modal-backdrop{z-index:10060}
 .modal{
   width:min(760px,100%);max-width:100%;margin:auto;
   background:#fff;border-radius:30px;padding:38px 36px;

@@ -64,7 +64,7 @@ const state = {
   sfxOn:true,
   bgmOn:true,
   resumeAfterHelp:false,
-  afterHelp:null,
+  afterHelp:null,afterExit:null,audioPending:false,
   pausedByHidden:false,
   taskToken:0
 };
@@ -127,7 +127,7 @@ function startGame(){
   state.results=state.questions.map(word=>({word,status:"pending",wrongHits:0,spellingBonus:false}));
   state.currentIndex=0;state.score=0;state.streak=0;state.maxStreak=0;state.currentWrongHits=0;
   state.timeLeft=BASE_TIME;state.elapsed=0;state.bonusScore=0;state.wrongHitCount=0;
-  state.paused=false;state.lock=false;state.gameActive=true;state.lastTick=performance.now();state.afterHelp=null;state.pausedByHidden=false;
+  state.paused=false;state.lock=false;state.gameActive=true;state.lastTick=performance.now();state.afterHelp=null;state.afterExit=null;state.audioPending=false;state.pausedByHidden=false;
   preloadQuestionAudio();
   showScreen("game");startTimer();renderQuestion();
 }
@@ -427,8 +427,12 @@ function hitMole(button,option){
     updateHud();
     /* 정답을 맞히면 그 단어의 발음을 들려준다. 듣는 동안에는 타이머를 멈춘다. */
     pauseGame();
+    state.audioPending=true;
     const afterAudio=()=>{
-      if(!state.gameActive)return;
+      if(!state.gameActive){state.audioPending=false;return}
+      /* 종료 확인창이 떠 있으면 진행하지 않고 기다렸다가 [계속하기]에서 이어서 한다 */
+      if($("#exitModal").classList.contains("open")){state.afterExit=afterAudio;return}
+      state.audioPending=false;
       if(isHelpOpen()){state.afterHelp=afterAudio;return}
       if(state.mode==="spelling"){openSpellModal();return}
       state.paused=false;state.lastTick=performance.now();
