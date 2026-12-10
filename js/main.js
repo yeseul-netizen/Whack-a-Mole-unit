@@ -20,14 +20,17 @@ $("#difficultyChoices").addEventListener("click",e=>{
   state.difficulty=b.dataset.difficulty;setChoice("#difficultyChoices","difficulty",state.difficulty);updateSettingsSummary();
 });
 $("#startGameBtn").addEventListener("click",startGame);
-$("#helpCloseBtn").addEventListener("click",()=>closeHelp(true));
-$("#helpModal").addEventListener("click",e=>{if(e.target===$("#helpModal"))closeHelp(true)});
+$("#helpCloseBtn").addEventListener("click",()=>closeHelp());
+$("#helpModal").addEventListener("click",e=>{if(e.target===$("#helpModal"))closeHelp()});
 $("#exitContinueBtn").addEventListener("click",closeExitModal);
 $("#exitConfirmBtn").addEventListener("click",confirmExit);
 $("#exitModal").addEventListener("click",e=>{if(e.target===$("#exitModal"))closeExitModal()});
 $("#spellSubmitBtn").addEventListener("click",submitSpelling);
 $("#spellSkipBtn").addEventListener("click",skipSpelling);
-$("#spellInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitSpelling()});
+$("#spellInput").addEventListener("keydown",e=>{
+  /* Enter 는 가장 위 팝업만 받는다: 철자 창이 맨 위일 때만 */
+  if(e.key==="Enter"&&!$("#exitModal").classList.contains("open")&&!$("#helpModal").classList.contains("open"))submitSpelling();
+});
 $("#retryBtn").addEventListener("click",startGame);
 $("#resultHomeBtn").addEventListener("click",goHome);   /* 결과 화면 '처음으로' → 이 단원의 인트로(표지) 화면 */
 $("#answerList").addEventListener("click",event=>{
@@ -37,9 +40,13 @@ $("#answerList").addEventListener("click",event=>{
   if(result)playWordAudio(result.word);
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"&&$("#helpModal").classList.contains("open"))closeHelp(true);
-  if(e.key==="Escape"&&$("#exitModal").classList.contains("open"))closeExitModal();
-  if(!state.gameActive||state.paused||state.lock||$("#spellModal").classList.contains("open")||$("#helpModal").classList.contains("open")||$("#exitModal").classList.contains("open"))return;
+  if(e.key==="Escape"){
+    /* 가장 위 팝업만: 종료 확인창 → 도움말 순 */
+    if($("#exitModal").classList.contains("open"))closeExitModal();
+    else if($("#helpModal").classList.contains("open"))closeHelp();
+    return;
+  }
+  if(!state.gameActive||pauseReasons.size>0||state.lock||anyPopupOpen())return;
   if(e.target.matches("input,textarea,select"))return;
   const keyIndex=Number(e.key)-1;
   if(keyIndex<0||keyIndex>=6)return;

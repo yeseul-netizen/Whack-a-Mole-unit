@@ -64,11 +64,45 @@ const state = {
   options:[],
   sfxOn:true,
   bgmOn:true,
-  resumeAfterHelp:false,
-  afterHelp:null,afterExit:null,audioPending:false,
-  pausedByHidden:false,
-  taskToken:0
+  taskToken:0,
+  leaveToken:0
 };
+
+/* ===== 멈춤은 '이유 목록'으로만 관리한다 (규칙 2·3) =====
+   목록이 비어 있어야 시간이 흐르고 두더지가 올라온다. 이유가 하나라도 남아 있으면 계속 멈춘다.
+   멈춰 있는 동안 생긴 진행(다음 문제·철자 창)은 waitingJobs 에 맡겨 두었다가 목록이 비면 실행한다.
+   state.paused 는 이 목록에서 파생되는 값이라, 여기 말고는 건드리지 않는다. */
+const pauseReasons = new Set();
+let waitingJobs = [];
+function pauseFor(reason){
+  if(pauseReasons.has(reason))return;
+  const wasRunning=pauseReasons.size===0;
+  pauseReasons.add(reason);
+  if(wasRunning){state.paused=true;clearDelayedTasks()}
+}
+function resumeFor(reason){
+  if(!pauseReasons.delete(reason))return;
+  if(pauseReasons.size>0)return;
+  state.paused=false;state.lastTick=performance.now();
+  const jobs=waitingJobs;waitingJobs=[];
+  if(jobs.length){jobs.forEach(job=>job());return}
+  if(state.gameActive){state.lock=false;startMoleShow()}
+}
+function whenRunning(fn){
+  if(pauseReasons.size===0)fn();else waitingJobs.push(fn);
+}
+function closeAllPopups(){
+  ["#helpModal","#exitModal","#spellModal"].forEach(sel=>$(sel).classList.remove("open"));
+  if(typeof pendingExitTarget!=="undefined")pendingExitTarget=null;
+}
+/* 화면이 바뀌는 모든 길(홈·뒤로·나가기·다시 시작) 맨 앞에서 부른다 (규칙 4) */
+function cleanUpBeforeLeave(){
+  state.leaveToken++;
+  stopGameLoops();stopWordAudio();
+  closeAllPopups();
+  pauseReasons.clear();waitingJobs=[];
+  state.paused=false;
+}
 
 const delayedTasks = new Set();
 function delay(callback, milliseconds){
@@ -123,24 +157,20 @@ function createQuestions(){
 }
 function startGame(){
   clearConfetti();
-  stopGameLoops();stopWordAudio();clearDelayedTasks();
+  cleanUpBeforeLeave();
   state.questions=createQuestions();
   state.results=state.questions.map(word=>({word,status:"pending",wrongHits:0,spellingBonus:false}));
   state.currentIndex=0;state.score=0;state.streak=0;state.maxStreak=0;state.currentWrongHits=0;
   state.timeLeft=BASE_TIME;state.elapsed=0;state.bonusScore=0;state.wrongHitCount=0;
-  state.paused=false;state.lock=false;state.gameActive=true;state.lastTick=performance.now();state.afterHelp=null;state.afterExit=null;state.audioPending=false;state.pausedByHidden=false;
+  state.paused=false;state.lock=false;state.gameActive=true;state.lastTick=performance.now();
   preloadQuestionAudio();
   showScreen("game");startTimer();renderQuestion();
-}
-/* How to Play를 보는 동안에는 시간이 줄지 않는다 */
-function isHelpOpen(){
-  return $("#helpModal").classList.contains("open");
 }
 function startTimer(){
   clearInterval(state.timerId);
   state.lastTick=performance.now();
   state.timerId=setInterval(()=>{
-    if(!state.gameActive||state.paused||isHelpOpen()){state.lastTick=performance.now();return}
+    if(!state.gameActive||pauseReasons.size>0){state.lastTick=performance.now();return}
     const now=performance.now();
     const delta=(now-state.lastTick)/1000;
     state.lastTick=now;
@@ -154,25 +184,10 @@ function stopGameLoops(){
   if(state.timerId){clearInterval(state.timerId);state.timerId=null}
   clearDelayedTasks();
 }
-function pauseGame(){
-  state.paused=true;
-  clearDelayedTasks();
-}
-function resumeGame(){
-  state.paused=false;state.lastTick=performance.now();
-  if(state.gameActive)startMoleShow();
-}
 /* 화면을 끄거나 다른 앱으로 가 있는 동안에는 남은 시간이 줄지 않게 멈춘다 */
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){
-    if(state.gameActive&&!state.paused){state.pausedByHidden=true;pauseGame()}
-  }else if(state.pausedByHidden){
-    state.pausedByHidden=false;
-    const popupOpen=isHelpOpen()
-      ||$("#spellModal").classList.contains("open")
-      ||$("#exitModal").classList.contains("open");
-    if(state.gameActive&&!popupOpen)resumeGame();
-  }
+  if(document.hidden){if(state.gameActive)pauseFor("hidden")}
+  else resumeFor("hidden");
 });
 function updateHud(){
   $("#roundStat").textContent=`${Math.min(state.currentIndex+1,TOTAL_ROUNDS)}/${TOTAL_ROUNDS}`;
@@ -427,17 +442,17 @@ function hitMole(button,option){
     }else showToast(bonusText,"good",850);
     updateHud();
     /* 정답을 맞히면 그 단어의 발음을 들려준다. 듣는 동안에는 타이머를 멈춘다. */
-    pauseGame();
-    state.audioPending=true;
+    pauseFor("audio");
+    const leave=state.leaveToken;
     const afterAudio=()=>{
-      if(!state.gameActive){state.audioPending=false;return}
-      /* 종료 확인창이 떠 있으면 진행하지 않고 기다렸다가 [계속하기]에서 이어서 한다 */
-      if($("#exitModal").classList.contains("open")){state.afterExit=afterAudio;return}
-      state.audioPending=false;
-      if(isHelpOpen()){state.afterHelp=afterAudio;return}
-      if(state.mode==="spelling"){openSpellModal();return}
-      state.paused=false;state.lastTick=performance.now();
-      setTimeout(nextQuestion,280);
+      if(leave!==state.leaveToken||!state.gameActive)return;
+      /* 다음 진행은 맡겨 두고 '발음' 이유만 푼다. 종료창·도움말이 떠 있으면 그것이 닫힐 때 이어진다 */
+      waitingJobs.push(()=>{
+        if(leave!==state.leaveToken||!state.gameActive)return;
+        if(state.mode==="spelling"){openSpellModal();return}
+        setTimeout(()=>{if(leave===state.leaveToken)whenRunning(nextQuestion)},280);
+      });
+      resumeFor("audio");
     };
     playSfx("correct");
     playWordAudio(word,afterAudio);
@@ -459,6 +474,7 @@ function nextQuestion(){
 }
 function openSpellModal(){
   if(!state.gameActive)return;
+  pauseFor("spell");
   const word=state.questions[state.currentIndex];
   $("#spellKo").textContent=word.ko;
   $("#caseNotice").textContent="";
@@ -467,9 +483,9 @@ function openSpellModal(){
   $("#spellModal").classList.add("open");
   delay(()=>$("#spellInput").focus(),80);
 }
-function closeSpellModal(resume=false){
+function closeSpellModal(){
   $("#spellModal").classList.remove("open");
-  if(resume&&state.gameActive)resumeGame();
+  resumeFor("spell");
 }
 function submitSpelling(){
   const word=state.questions[state.currentIndex];
@@ -485,7 +501,7 @@ function submitSpelling(){
     }
     $("#spellFeedback").style.color="var(--good)";$("#spellFeedback").textContent="정확해요!";
     showToast(`참 잘했어요! 철자 보너스 +${SPELLING_BONUS}점`,"bonus",900);updateHud();
-    delay(()=>{closeSpellModal(false);state.paused=false;state.lastTick=performance.now();nextQuestion()},650);
+    delay(()=>{waitingJobs.push(nextQuestion);closeSpellModal()},650);
   }else{
     playSfx("wrong");
     $("#spellFeedback").style.color="var(--bad)";
@@ -494,13 +510,12 @@ function submitSpelling(){
   }
 }
 function skipSpelling(){
-  closeSpellModal(false);state.paused=false;state.lastTick=performance.now();nextQuestion();
+  waitingJobs.push(nextQuestion);closeSpellModal();
 }
 function finishGame(completed){
   if(!state.gameActive)return;
-  state.gameActive=false;stopGameLoops();stopWordAudio();
-  state.paused=false;state.lock=true;
-  closeSpellModal(false);
+  state.gameActive=false;cleanUpBeforeLeave();
+  state.lock=true;
   $("#toastLayer").innerHTML="";
   playSfx("complete");
   renderResults(completed);showScreen("result");launchConfetti();

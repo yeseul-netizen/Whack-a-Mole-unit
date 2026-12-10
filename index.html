@@ -264,5 +264,36 @@
 <script src="js/sound.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/main.js"></script>
+<script>
+/* [규칙 1] 팝업이 떠 있으면 홈·뒤로·앞으로·? 네 버튼을 흐리게 하고 눌리지 않게 한다.
+   효과음·배경음악·전체화면(tn-5~7)은 그대로 둔다. (7개 게임 공통 — 선택자만 게임마다 다름) */
+(function () {
+  const POPUP_SELECTOR = '.modal-backdrop.open';
+  const NAV_LOCK = '#top-nav-bar .tn-1, #top-nav-bar .tn-2, #top-nav-bar .tn-3, #top-nav-bar .tn-4';
+
+  function anyPopupOpen() {
+    return [...document.querySelectorAll(POPUP_SELECTOR)]
+      .some(el => getComputedStyle(el).display !== 'none');
+  }
+  window.anyPopupOpen = anyPopupOpen;   // 게임 본문에서도 같은 판별을 쓴다
+  function syncNavLock() {
+    const open = anyPopupOpen();
+    document.querySelectorAll(NAV_LOCK).forEach(b => {
+      if (open) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    });
+  }
+  // 클릭을 가장 먼저(capture) 받아서, 팝업 중이면 원래 동작까지 가지 않게 막는다
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest(NAV_LOCK);
+    if (!b || !anyPopupOpen()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  // 팝업이 열리고 닫힐 때마다 잠금 상태를 맞춘다
+  new MutationObserver(syncNavLock).observe(document.body,
+    { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+  syncNavLock();
+})();
+</script>
 </body>
 </html>
