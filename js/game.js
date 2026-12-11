@@ -184,6 +184,19 @@ function stopGameLoops(){
   if(state.timerId){clearInterval(state.timerId);state.timerId=null}
   clearDelayedTasks();
 }
+<<<<<<< HEAD
+function pauseGame(){
+  state.paused=true;
+  clearDelayedTasks();
+}
+function resumeGame(){
+  /* 오답 직후(0.52초 안)에 창을 열거나 화면을 끄면 잠금을 풀어 주는 예약까지 취소된다.
+     다시 시작할 때 잠금을 풀지 않으면 두더지를 눌러도 영영 반응하지 않는다 */
+  state.paused=false;state.lock=false;state.lastTick=performance.now();
+  if(state.gameActive)startMoleShow();
+}
+=======
+>>>>>>> e9460cbd09b0569f5b244c2007532b1289a25358
 /* 화면을 끄거나 다른 앱으로 가 있는 동안에는 남은 시간이 줄지 않게 멈춘다 */
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){if(state.gameActive)pauseFor("hidden")}
@@ -201,11 +214,12 @@ function updateHud(){
 function makeSpellingVariants(word,count=5){
   const variants=new Set();
   const lower=word.toLowerCase();
+  const seenLower=new Set([lower]);   /* 오답끼리도 대소문자만 다르면(T·t) 하나만 쓴다 */
   const alphabet="abcdefghijklmnopqrstuvwxyz";
   const add=v=>{
     if(!v||v.length===0)return;
-    if(v===word)return;
-    if(v.toLowerCase()===lower)return;
+    if(seenLower.has(v.toLowerCase()))return;
+    seenLower.add(v.toLowerCase());
     variants.add(v);
   };
   const idx=[...word].map((c,i)=>/[A-Za-z]/.test(c)?i:-1).filter(i=>i>=0);
@@ -472,9 +486,16 @@ function nextQuestion(){
   $("#progressBar").style.width=`${(state.currentIndex/TOTAL_ROUNDS)*100}%`;
   if(state.currentIndex>=TOTAL_ROUNDS)finishGame(true);else renderQuestion();
 }
+/* 철자를 맞혀 다음 문제로 넘어가는 중인지. 그 사이 Enter·확인·건너뛰기를 또 누르면
+   다음 문제로 두 번 넘어가 한 문제를 건너뛰므로 막는다 */
+let spellResolved=false;
 function openSpellModal(){
   if(!state.gameActive)return;
+<<<<<<< HEAD
+  spellResolved=false;
+=======
   pauseFor("spell");
+>>>>>>> e9460cbd09b0569f5b244c2007532b1289a25358
   const word=state.questions[state.currentIndex];
   $("#spellKo").textContent=word.ko;
   $("#caseNotice").textContent="";
@@ -487,12 +508,16 @@ function closeSpellModal(){
   $("#spellModal").classList.remove("open");
   resumeFor("spell");
 }
+function finishSpelling(){
+  delay(()=>{closeSpellModal(false);state.paused=false;state.lastTick=performance.now();nextQuestion()},650);
+}
 function submitSpelling(){
   const word=state.questions[state.currentIndex];
-  if(!word)return;
+  if(!word||spellResolved)return;
   const raw=$("#spellInput").value.trim();
   const correct=raw===word.en;
   if(correct){
+    spellResolved=true;
     playSfx("correct");
     /* 철자 보너스: How to Play의 점수 규칙과 맞춘다 (확인 버튼을 여러 번 눌러도 한 번만 준다) */
     if(!state.results[state.currentIndex].spellingBonus){
@@ -501,7 +526,11 @@ function submitSpelling(){
     }
     $("#spellFeedback").style.color="var(--good)";$("#spellFeedback").textContent="정확해요!";
     showToast(`참 잘했어요! 철자 보너스 +${SPELLING_BONUS}점`,"bonus",900);updateHud();
+<<<<<<< HEAD
+    finishSpelling();
+=======
     delay(()=>{waitingJobs.push(nextQuestion);closeSpellModal()},650);
+>>>>>>> e9460cbd09b0569f5b244c2007532b1289a25358
   }else{
     playSfx("wrong");
     $("#spellFeedback").style.color="var(--bad)";
@@ -510,7 +539,13 @@ function submitSpelling(){
   }
 }
 function skipSpelling(){
+<<<<<<< HEAD
+  if(spellResolved)return;
+  spellResolved=true;
+  closeSpellModal(false);state.paused=false;state.lastTick=performance.now();nextQuestion();
+=======
   waitingJobs.push(nextQuestion);closeSpellModal();
+>>>>>>> e9460cbd09b0569f5b244c2007532b1289a25358
 }
 function finishGame(completed){
   if(!state.gameActive)return;
