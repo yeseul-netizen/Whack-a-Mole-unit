@@ -136,28 +136,28 @@ function enterCategoryScreen(){
 }
 function goHome(){
   if(state.gameActive){openExitModal("home");return}
-  stopGameLoops();stopWordAudio();
+  cleanUpBeforeLeave();
   state.gameActive=false;
-  closeSpellModal(false);closeHelp(false);
   showScreen("intro");
 }
 function exitGameToSettings(){
   if(state.gameActive){openExitModal("settings");return}
-  stopGameLoops();stopWordAudio();
+  cleanUpBeforeLeave();
   state.gameActive=false;
-  closeSpellModal(false);closeHelp(false);
   updateSettingsSummary();
   showScreen("settings");
 }
 let pendingExitTarget=null;
 function openExitModal(target){
+  if(anyPopupOpen())return;   /* 팝업은 한 번에 하나 */
   pendingExitTarget=target;
-  pauseGame();
+  pauseFor("exit");
   $("#exitModal").classList.add("open");
 }
 function closeExitModal(){
   $("#exitModal").classList.remove("open");
   pendingExitTarget=null;
+<<<<<<< HEAD
   if(!state.gameActive)return;
   /* 발음 도중 확인창이 떴다면 밀려 있던 다음 진행을 이어서 한다 */
   const pending=state.afterExit;state.afterExit=null;
@@ -168,15 +168,15 @@ function closeExitModal(){
   /* 발음 재생 중·철자 창·도움말이 아직 남아 있으면 그쪽이 끝날 때 이어지므로 여기서 재개하지 않는다 */
   if(state.audioPending||$("#spellModal").classList.contains("open")||isHelpOpen())return;
   resumeGame();
+=======
+  resumeFor("exit");
+>>>>>>> e9460cbd09b0569f5b244c2007532b1289a25358
 }
 function confirmExit(){
   const target=pendingExitTarget;
   if(!target)return;
-  $("#exitModal").classList.remove("open");
-  pendingExitTarget=null;
-  state.afterExit=null;state.audioPending=false;
-  stopGameLoops();stopWordAudio();state.gameActive=false;
-  closeSpellModal(false);closeHelp(false);
+  cleanUpBeforeLeave();
+  state.gameActive=false;
   if(target==="home")showScreen("intro");
   else{updateSettingsSummary();showScreen("settings")}
 }
@@ -234,27 +234,23 @@ function setChoice(containerSelector,dataKey,value){
 
 /* ================= How to Play (게임 중에는 타이머를 멈춘다) ================= */
 function openHelp(fromIntro=false){
-  state.resumeAfterHelp=state.gameActive && !state.paused;
-  if(state.resumeAfterHelp)pauseGame();
+  if(anyPopupOpen())return;   /* 팝업은 한 번에 하나 */
+  if(state.gameActive)pauseFor("help");
   $("#helpCloseBtn").classList.toggle("hidden",fromIntro);
   $("#helpActions").innerHTML=fromIntro
     ? '<button type="button" id="helpCloseActionBtn" class="secondary-btn">닫기</button><button type="button" id="helpStartBtn" class="primary-btn">GAME START</button>'
     : "";
   if(fromIntro){
-    $("#helpCloseActionBtn").addEventListener("click",()=>closeHelp(false));
+    $("#helpCloseActionBtn").addEventListener("click",closeHelp);
     $("#helpStartBtn").addEventListener("click",()=>{
-      closeHelp(false);startFromIntro();
+      closeHelp();startFromIntro();
     });
   }
   $("#helpModal").classList.add("open");
 }
-function closeHelp(shouldResume=true){
+function closeHelp(){
   $("#helpModal").classList.remove("open");
-  /* 도움말을 보는 동안 끝난 정답 발음의 다음 진행은 도움말을 닫을 때 이어서 한다 */
-  const pending=state.afterHelp;state.afterHelp=null;
-  if(shouldResume && pending && state.gameActive)pending();
-  else if(shouldResume && state.resumeAfterHelp && state.gameActive)resumeGame();
-  state.resumeAfterHelp=false;
+  resumeFor("help");   /* 밀려 있던 다음 진행은 멈춤이 모두 풀릴 때 이어진다 */
 }
 
 /* ================= 단원 미리보기 (공간 문제로 영어 단어만 보여 준다) ================= */
