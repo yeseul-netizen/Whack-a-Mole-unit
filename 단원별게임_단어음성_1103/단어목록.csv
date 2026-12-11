@@ -487,3 +487,9 @@ yesterday,yesterday.mp3,5-7,테마 음성 그대로,
 you,you.mp3,3-1,새로 만듦,
 zero,zero.mp3,3-7,새로 만듦,
 zoo,zoo.mp3,3-abc 3-7,테마 음성 그대로,
+pick up,pick up.mp3,6-11,새로 만듦,pick up trash 녹음을 잘라 만듦
+trash,trash.mp3,6-11,새로 만듦,pick up trash 녹음을 잘라 만듦
+recycle,recycle.mp3,6-11,새로 만듦,recycle cans and bottles 녹음을 잘라 만듦
+turn off,turn off.mp3,6-11,새로 만듦,turn off the lights 녹음을 잘라 만듦
+lights,lights.mp3,6-11,새로 만듦,turn off the lights 녹음을 잘라 만듦
+use,use.mp3,6-11,테마 음성 그대로,동작 주제 use.mp3 (audio_260915_add117)
